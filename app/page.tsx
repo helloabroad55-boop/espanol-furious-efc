@@ -473,9 +473,9 @@ export default function EspanolFuriousEFC() {
           <span className="bg-black/80 text-amber-400 px-2.5 py-0.5 rounded uppercase tracking-wider flex items-center gap-1 shrink-0">
             <Flame className="w-3.5 h-3.5 text-red-500" /> LIVE NEWS
           </span>
-          <marquee behavior="scroll" direction="left" scrollAmount={5}>
-            {breakingNewsList.join('   ★★★   ')}
-          </marquee>
+         <div className="overflow-hidden whitespace-nowrap flex-1">
+         {breakingNewsList.join('  ★★★  ')}
+          </div>
         </div>
       </div>
 
