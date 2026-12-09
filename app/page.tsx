@@ -88,6 +88,15 @@ export default function EspanolFuriousEFC() {
   const [efootballId, setEfootballId] = useState('');
   const [authMessage, setAuthMessage] = useState('');
 
+  // Forgot Password & Gmail OTP Verification States
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetStep, setResetStep] = useState<'email' | 'verify'>('email');
+  const [resetEmail, setResetEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+
   // Match Submit States
   const [opponentId, setOpponentId] = useState('');
   const [myScore, setMyScore] = useState('0');
@@ -163,18 +172,18 @@ export default function EspanolFuriousEFC() {
     );
     if (bigMatches.length === 0) {
       return [
-        '🔥 ESPANOL FURIOUS EFC অফিসিয়াল ইন্টারনাল লিগ চলছে! ম্যাচ শেষে স্ক্রিনশট প্রুফ দিয়ে স্কোর সাবমিট করুন।',
+        '🔥 ESPANOL FURIOUS EFC অফিসিয়াল ইন্টারনাল লিগ চলছে! ম্যাচ শেষে স্ক্রিনশট প্রুফ দিয়ে স্কোর সাবমিট করুন।',
       ];
     }
     return bigMatches.slice(0, 6).map((m) => {
       const p1 = getPlayerName(m.player1_id);
       const p2 = getPlayerName(m.player2_id);
       if (m.player1_score > m.player2_score) {
-        return `🚨 ব্রেকিং: ${p1} ${m.player1_score}-${m.player2_score} গোলে উড়িয়ে দিলো ${p2}-কে! (${m.competition || 'League'})`;
+        return `🚨 ব্রেকিং: ${p1} ${m.player1_score}-${m.player2_score} গোলে উড়িয়ে দিলো ${p2}-কে! (${m.competition || 'League'})`;
       } else if (m.player2_score > m.player1_score) {
         return `🚨 ব্রেকিং: ${p2} ${m.player2_score}-${m.player1_score} গোলে বিধ্বস্ত করলো ${p1}-কে! (${m.competition || 'League'})`;
       }
-      return `🔥 থ্রিলার ড্র: ${p1} বনাম ${p2} ম্যাচটি ${m.player1_score}-${m.player2_score} গোলে ড্র হয়েছে!`;
+      return `🔥 থ্রিলার ড্র: ${p1} বনাম ${p2} ম্যাচটি ${m.player1_score}-${m.player2_score} গোলে ড্র হয়েছে!`;
     });
   }, [approvedMatches, profiles]);
 
@@ -270,7 +279,7 @@ export default function EspanolFuriousEFC() {
 
     directMatches.forEach((m) => {
       const scoreA = m.player1_id === h2hPlayerA ? m.player1_score : m.player2_score;
-      const scoreB = m.player1_id === h2hPlayerB ? m.player1_score : m.player2_score;
+      const scoreB = m.player1_id === h2hPlayerA ? m.player2_score : m.player1_score;
       goalsA += scoreA;
       goalsB += scoreB;
       if (scoreA > scoreB) winsA++;
@@ -319,6 +328,76 @@ export default function EspanolFuriousEFC() {
       await fetchAllData();
       setActiveTab('standings');
     }
+  };
+
+  // Step 1: Send Gmail Verification Code (OTP) for Password Reset
+  const handleSendResetCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetMessage('');
+    const targetEmail = resetEmail.trim() || email.trim();
+    if (!targetEmail) {
+      setResetMessage('Please enter your Gmail address.');
+      return;
+    }
+
+    setResetLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail);
+    setResetLoading(false);
+
+    if (error) {
+      setResetMessage(error.message);
+      return;
+    }
+
+    setResetEmail(targetEmail);
+    setResetStep('verify');
+    setResetMessage('Verification code sent to your Gmail! Check Inbox or Spam folder.');
+  };
+
+  // Step 2: Verify Gmail OTP Code & Set New Password
+  const handleVerifyOtpAndResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetMessage('');
+
+    if (!otpCode.trim()) {
+      setResetMessage('Please enter the verification code from your Gmail.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setResetMessage('New password must be at least 6 characters.');
+      return;
+    }
+
+    setResetLoading(true);
+    const { error: verifyError } = await supabase.auth.verifyOtp({
+      email: resetEmail.trim(),
+      token: otpCode.trim(),
+      type: 'recovery',
+    });
+
+    if (verifyError) {
+      setResetLoading(false);
+      setResetMessage('Invalid or expired code: ' + verifyError.message);
+      return;
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+    setResetLoading(false);
+
+    if (updateError) {
+      setResetMessage('Failed to update password: ' + updateError.message);
+      return;
+    }
+
+    setResetMessage('Password updated successfully! Logging you in...');
+    setOtpCode('');
+    setNewPassword('');
+    setShowForgotPassword(false);
+    setResetStep('email');
+    await fetchAllData();
+    setActiveTab('standings');
   };
 
   const handleLogout = async () => {
@@ -473,8 +552,8 @@ export default function EspanolFuriousEFC() {
           <span className="bg-black/80 text-amber-400 px-2.5 py-0.5 rounded uppercase tracking-wider flex items-center gap-1 shrink-0">
             <Flame className="w-3.5 h-3.5 text-red-500" /> LIVE NEWS
           </span>
-         <div className="overflow-hidden whitespace-nowrap flex-1">
-         {breakingNewsList.join('  ★★★  ')}
+          <div className="overflow-hidden whitespace-nowrap flex-1">
+            {breakingNewsList.join('  ★★★  ')}
           </div>
         </div>
       </div>
@@ -527,7 +606,11 @@ export default function EspanolFuriousEFC() {
               </div>
             ) : (
               <button
-                onClick={() => setActiveTab('auth')}
+                onClick={() => {
+                  setShowForgotPassword(false);
+                  setResetStep('email');
+                  setActiveTab('auth');
+                }}
                 className="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20"
               >
                 <LogIn className="w-4 h-4" />
@@ -1028,76 +1111,193 @@ export default function EspanolFuriousEFC() {
               </div>
             )}
 
-            {/* 8. AUTH (SIGN IN / REGISTER) */}
+            {/* 8. AUTH (SIGN IN / REGISTER / FORGOT PASSWORD + GMAIL OTP) */}
             {activeTab === 'auth' && (
               <div className="max-w-md mx-auto bg-[#12131f] border border-amber-500/30 rounded-2xl p-6">
-                <div className="flex gap-2 mb-6 bg-black/60 p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setIsSignUp(false)}
-                    className={`flex-1 py-2 rounded-lg text-sm font-bold ${
-                      !isSignUp ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
-                    }`}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsSignUp(true)}
-                    className={`flex-1 py-2 rounded-lg text-sm font-bold ${
-                      isSignUp ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
-                    }`}
-                  >
-                    Player Registration
-                  </button>
-                </div>
+                {!showForgotPassword ? (
+                  <>
+                    <div className="flex gap-2 mb-6 bg-black/60 p-1 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSignUp(false);
+                          setAuthMessage('');
+                        }}
+                        className={`flex-1 py-2 rounded-lg text-sm font-bold ${
+                          !isSignUp ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
+                        }`}
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSignUp(true);
+                          setAuthMessage('');
+                        }}
+                        className={`flex-1 py-2 rounded-lg text-sm font-bold ${
+                          isSignUp ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
+                        }`}
+                      >
+                        Player Registration
+                      </button>
+                    </div>
 
-                <form onSubmit={handleAuth} className="space-y-4">
-                  {isSignUp && (
-                    <>
+                    <form onSubmit={handleAuth} className="space-y-4">
+                      {isSignUp && (
+                        <>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Player Name (e.g. Mahin Ibad)"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="eFootball Owner ID (Optional)"
+                            value={efootballId}
+                            onChange={(e) => setEfootballId(e.target.value)}
+                            className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                          />
+                        </>
+                      )}
                       <input
-                        type="text"
+                        type="email"
                         required
-                        placeholder="Player Name (e.g. Mahin Ibad)"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Email Address"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
                         className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
                       />
                       <input
-                        type="text"
-                        placeholder="eFootball Owner ID (Optional)"
-                        value={efootballId}
-                        onChange={(e) => setEfootballId(e.target.value)}
+                        type="password"
+                        required
+                        minLength={6}
+                        placeholder="Password (min 6 characters)"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
                         className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
                       />
-                    </>
-                  )}
-                  <input
-                    type="email"
-                    required
-                    placeholder="Email Address"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="Password (min 6 characters)"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
-                  />
-                  {authMessage && <p className="text-sm text-rose-400">{authMessage}</p>}
-                  <button
-                    type="submit"
-                    className="w-full bg-amber-500 text-slate-950 font-extrabold py-3 rounded-xl flex items-center justify-center gap-2"
-                  >
-                    {isSignUp ? <UserPlus className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
-                    {isSignUp ? 'Create Player Account' : 'Sign In'}
-                  </button>
-                </form>
+
+                      {!isSignUp && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowForgotPassword(true);
+                              setResetStep('email');
+                              setResetEmail(email);
+                              setResetMessage('');
+                            }}
+                            className="text-xs font-semibold text-amber-400 hover:text-amber-300 underline"
+                          >
+                            Forgot Password?
+                          </button>
+                        </div>
+                      )}
+
+                      {authMessage && <p className="text-sm text-rose-400">{authMessage}</p>}
+                      <button
+                        type="submit"
+                        className="w-full bg-amber-500 text-slate-950 font-extrabold py-3 rounded-xl flex items-center justify-center gap-2"
+                      >
+                        {isSignUp ? <UserPlus className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
+                        {isSignUp ? 'Create Player Account' : 'Sign In'}
+                      </button>
+                    </form>
+                  </>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                      <h2 className="text-lg font-extrabold text-amber-400">
+                        Reset Password (Gmail Code)
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowForgotPassword(false);
+                          setResetStep('email');
+                          setResetMessage('');
+                        }}
+                        className="text-xs text-slate-400 hover:text-white underline"
+                      >
+                        Back to Sign In
+                      </button>
+                    </div>
+
+                    {resetStep === 'email' ? (
+                      <form onSubmit={handleSendResetCode} className="space-y-4">
+                        <p className="text-xs text-slate-400">
+                          Enter your registered Gmail address to receive a verification code.
+                        </p>
+                        <input
+                          type="email"
+                          required
+                          placeholder="Enter your Gmail address"
+                          value={resetEmail}
+                          onChange={(e) => setResetEmail(e.target.value)}
+                          className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                        />
+                        {resetMessage && (
+                          <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl">
+                            {resetMessage}
+                          </p>
+                        )}
+                        <button
+                          type="submit"
+                          disabled={resetLoading}
+                          className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-3 rounded-xl disabled:opacity-60"
+                        >
+                          {resetLoading ? 'Sending Code...' : 'Send Verification Code'}
+                        </button>
+                      </form>
+                    ) : (
+                      <form onSubmit={handleVerifyOtpAndResetPassword} className="space-y-4">
+                        <p className="text-xs text-slate-400">
+                          Code sent to <span className="text-amber-400 font-semibold">{resetEmail}</span>. Enter the code and your new password.
+                        </p>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Enter Gmail Verification Code"
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value)}
+                          className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white tracking-widest font-bold"
+                        />
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          placeholder="New Password (min 6 characters)"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                        />
+                        {resetMessage && (
+                          <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl">
+                            {resetMessage}
+                          </p>
+                        )}
+                        <button
+                          type="submit"
+                          disabled={resetLoading}
+                          className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 rounded-xl disabled:opacity-60"
+                        >
+                          {resetLoading ? 'Verifying & Updating...' : 'Verify Code & Reset Password'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setResetStep('email')}
+                          className="w-full text-xs text-slate-400 hover:text-amber-300 underline"
+                        >
+                          Change Email / Resend Code
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
