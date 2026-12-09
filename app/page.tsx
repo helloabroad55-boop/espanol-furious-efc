@@ -1,0 +1,1154 @@
+'use client';
+
+import React, { useEffect, useState, useMemo } from 'react';
+import { supabase } from '../lib/supabase';
+import {
+  PlusCircle,
+  LogIn,
+  UserPlus,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+  CheckCircle,
+  XCircle,
+  Swords,
+  Users,
+  Award,
+  Clock,
+  Flame,
+  Target,
+  Star,
+  Camera,
+  Trophy,
+  Scale,
+} from 'lucide-react';
+
+type Profile = {
+  id: string;
+  full_name: string;
+  efootball_id: string | null;
+  avatar_url: string | null;
+  is_admin: boolean;
+};
+
+type Match = {
+  id: string;
+  player1_id: string;
+  player2_id: string;
+  player1_score: number;
+  player2_score: number;
+  competition: string;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+};
+
+type Tournament = {
+  id: string;
+  title: string;
+  format: string;
+  round_name: string;
+  status: string;
+  champion_name: string | null;
+};
+
+type StandingRow = {
+  id: string;
+  name: string;
+  efootballId: string;
+  avatarUrl: string | null;
+  mp: number;
+  w: number;
+  d: number;
+  l: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  pts: number;
+  winRatio: number;
+  perfScore: number;
+};
+
+export default function EspanolFuriousEFC() {
+  const [user, setUser] = useState<any>(null);
+  const [currentProfile, setCurrentProfile] = useState<Profile | null>(null);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [activeTab, setActiveTab] = useState<
+    'standings' | 'leaders' | 'h2h' | 'tournaments' | 'matches' | 'submit' | 'profile' | 'auth' | 'admin'
+  >('standings');
+
+  // Auth States
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [efootballId, setEfootballId] = useState('');
+  const [authMessage, setAuthMessage] = useState('');
+
+  // Match Submit States
+  const [opponentId, setOpponentId] = useState('');
+  const [myScore, setMyScore] = useState('0');
+  const [opponentScore, setOpponentScore] = useState('0');
+  const [competition, setCompetition] = useState('League');
+  const [submitMessage, setSubmitMessage] = useState('');
+
+  // Head-to-Head States
+  const [h2hPlayerA, setH2hPlayerA] = useState('');
+  const [h2hPlayerB, setH2hPlayerB] = useState('');
+
+  // Tournament Creation States (Admin)
+  const [tourneyTitle, setTourneyTitle] = useState('');
+  const [tourneyFormat, setTourneyFormat] = useState('UCL (Group + Knockout)');
+  const [tourneyRound, setTourneyRound] = useState('Group Stage');
+
+  // Profile Photo Upload State
+  const [photoMsg, setPhotoMsg] = useState('');
+
+  const fetchAllData = async () => {
+    setLoading(true);
+    const { data: sessionData } = await supabase.auth.getSession();
+    const loggedUser = sessionData?.session?.user ?? null;
+    setUser(loggedUser);
+
+    const { data: profilesData } = await supabase.from('profiles').select('*');
+    const allProfiles: Profile[] = profilesData || [];
+    setProfiles(allProfiles);
+
+    if (loggedUser) {
+      const me = allProfiles.find((p) => p.id === loggedUser.id) || null;
+      setCurrentProfile(me);
+    } else {
+      setCurrentProfile(null);
+    }
+
+    const { data: matchesData } = await supabase
+      .from('matches')
+      .select('*')
+      .order('created_at', { ascending: false });
+    setMatches(matchesData || []);
+
+    const { data: tourneyData } = await supabase
+      .from('tournaments')
+      .select('*')
+      .order('created_at', { ascending: false });
+    setTournaments(tourneyData || []);
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchAllData();
+  }, []);
+
+  const approvedMatches = useMemo(
+    () => matches.filter((m) => m.status === 'approved'),
+    [matches]
+  );
+
+  const pendingMatches = useMemo(
+    () => matches.filter((m) => m.status === 'pending'),
+    [matches]
+  );
+
+  const getPlayer = (id: string) => profiles.find((p) => p.id === id);
+  const getPlayerName = (id: string) => getPlayer(id)?.full_name || 'Unknown Player';
+
+  // Bangla Breaking News Ticker
+  const breakingNewsList = useMemo(() => {
+    const bigMatches = approvedMatches.filter(
+      (m) => Math.abs(m.player1_score - m.player2_score) >= 3 || m.player1_score + m.player2_score >= 7
+    );
+    if (bigMatches.length === 0) {
+      return [
+        '🔥 ESPANOL FURIOUS EFC অফিসিয়াল ইন্টারনাল লিগ চলছে! ম্যাচ শেষে স্ক্রিনশট প্রুফ দিয়ে স্কোর সাবমিট করুন।',
+      ];
+    }
+    return bigMatches.slice(0, 6).map((m) => {
+      const p1 = getPlayerName(m.player1_id);
+      const p2 = getPlayerName(m.player2_id);
+      if (m.player1_score > m.player2_score) {
+        return `🚨 ব্রেকিং: ${p1} ${m.player1_score}-${m.player2_score} গোলে উড়িয়ে দিলো ${p2}-কে! (${m.competition || 'League'})`;
+      } else if (m.player2_score > m.player1_score) {
+        return `🚨 ব্রেকিং: ${p2} ${m.player2_score}-${m.player1_score} গোলে বিধ্বস্ত করলো ${p1}-কে! (${m.competition || 'League'})`;
+      }
+      return `🔥 থ্রিলার ড্র: ${p1} বনাম ${p2} ম্যাচটি ${m.player1_score}-${m.player2_score} গোলে ড্র হয়েছে!`;
+    });
+  }, [approvedMatches, profiles]);
+
+  // Premier League Standings + Win Ratio + Top Scorer + Performance Rating
+  const standings: StandingRow[] = useMemo(() => {
+    const map: Record<string, StandingRow> = {};
+
+    profiles.forEach((p) => {
+      map[p.id] = {
+        id: p.id,
+        name: p.full_name,
+        efootballId: p.efootball_id || '-',
+        avatarUrl: p.avatar_url,
+        mp: 0,
+        w: 0,
+        d: 0,
+        l: 0,
+        gf: 0,
+        ga: 0,
+        gd: 0,
+        pts: 0,
+        winRatio: 0,
+        perfScore: 0,
+      };
+    });
+
+    approvedMatches.forEach((m) => {
+      const p1 = map[m.player1_id];
+      const p2 = map[m.player2_id];
+      if (!p1 || !p2) return;
+
+      p1.mp += 1;
+      p2.mp += 1;
+      p1.gf += m.player1_score;
+      p1.ga += m.player2_score;
+      p2.gf += m.player2_score;
+      p2.ga += m.player1_score;
+
+      if (m.player1_score > m.player2_score) {
+        p1.w += 1;
+        p1.pts += 3;
+        p2.l += 1;
+      } else if (m.player1_score < m.player2_score) {
+        p2.w += 1;
+        p2.pts += 3;
+        p1.l += 1;
+      } else {
+        p1.d += 1;
+        p2.d += 1;
+        p1.pts += 1;
+        p2.pts += 1;
+      }
+    });
+
+    return Object.values(map)
+      .map((row) => {
+        const gd = row.gf - row.ga;
+        const winRatio = row.mp > 0 ? Math.round((row.w / row.mp) * 100) : 0;
+        const perfScore = row.pts * 3 + row.gf * 1.5 + gd;
+        return { ...row, gd, winRatio, perfScore: Math.round(perfScore * 10) / 10 };
+      })
+      .sort((a, b) => {
+        if (b.pts !== a.pts) return b.pts - a.pts;
+        if (b.gd !== a.gd) return b.gd - a.gd;
+        if (b.gf !== a.gf) return b.gf - a.gf;
+        return a.name.localeCompare(b.name);
+      });
+  }, [profiles, approvedMatches]);
+
+  const topScorers = useMemo(
+    () => [...standings].sort((a, b) => b.gf - a.gf || b.winRatio - a.winRatio),
+    [standings]
+  );
+
+  const topPerformers = useMemo(
+    () => [...standings].sort((a, b) => b.perfScore - a.perfScore || b.winRatio - a.winRatio),
+    [standings]
+  );
+
+  // Head-to-Head Stats
+  const h2hStats = useMemo(() => {
+    if (!h2hPlayerA || !h2hPlayerB || h2hPlayerA === h2hPlayerB) return null;
+    const directMatches = approvedMatches.filter(
+      (m) =>
+        (m.player1_id === h2hPlayerA && m.player2_id === h2hPlayerB) ||
+        (m.player1_id === h2hPlayerB && m.player2_id === h2hPlayerA)
+    );
+    let winsA = 0,
+      winsB = 0,
+      draws = 0,
+      goalsA = 0,
+      goalsB = 0;
+
+    directMatches.forEach((m) => {
+      const scoreA = m.player1_id === h2hPlayerA ? m.player1_score : m.player2_score;
+      const scoreB = m.player1_id === h2hPlayerB ? m.player1_score : m.player2_score;
+      goalsA += scoreA;
+      goalsB += scoreB;
+      if (scoreA > scoreB) winsA++;
+      else if (scoreB > scoreA) winsB++;
+      else draws++;
+    });
+
+    return { directMatches, winsA, winsB, draws, goalsA, goalsB };
+  }, [h2hPlayerA, h2hPlayerB, approvedMatches]);
+
+  // Sign Up / Sign In Handler
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthMessage('');
+
+    if (isSignUp) {
+      if (!fullName.trim()) {
+        setAuthMessage('Please enter your Player Name.');
+        return;
+      }
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) {
+        setAuthMessage(error.message);
+        return;
+      }
+      if (data.user) {
+        const { error: profileError } = await supabase.from('profiles').insert({
+          id: data.user.id,
+          full_name: fullName.trim(),
+          efootball_id: efootballId.trim() || null,
+          is_admin: false,
+        });
+        if (profileError) {
+          setAuthMessage(profileError.message);
+          return;
+        }
+        await fetchAllData();
+        setActiveTab('standings');
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setAuthMessage(error.message);
+        return;
+      }
+      await fetchAllData();
+      setActiveTab('standings');
+    }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setCurrentProfile(null);
+    setActiveTab('standings');
+  };
+
+  // Profile Picture Upload
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    setPhotoMsg('Uploading photo...');
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = async () => {
+        const canvas = document.createElement('canvas');
+        const size = 200;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, size, size);
+        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+        const { error } = await supabase
+          .from('profiles')
+          .update({ avatar_url: compressedDataUrl })
+          .eq('id', user.id);
+
+        if (error) {
+          setPhotoMsg('Failed to update photo: ' + error.message);
+        } else {
+          setPhotoMsg('Profile picture updated successfully!');
+          await fetchAllData();
+        }
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Submit Match Score (With Max 8 Matches Limit)
+  const handleScoreSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitMessage('');
+    if (!user) {
+      setSubmitMessage('Please Sign In first to submit a score.');
+      return;
+    }
+    if (!opponentId || opponentId === user.id) {
+      setSubmitMessage('Please select a valid opponent.');
+      return;
+    }
+
+    const pairMatchesCount = matches.filter(
+      (m) =>
+        m.status !== 'rejected' &&
+        ((m.player1_id === user.id && m.player2_id === opponentId) ||
+          (m.player1_id === opponentId && m.player2_id === user.id))
+    ).length;
+
+    if (pairMatchesCount >= 8) {
+      setSubmitMessage(
+        `⚠️ Limit Reached! You have already played the maximum 8 matches against ${getPlayerName(opponentId)}.`
+      );
+      return;
+    }
+
+    const s1 = parseInt(myScore, 10);
+    const s2 = parseInt(opponentScore, 10);
+    if (isNaN(s1) || isNaN(s2) || s1 < 0 || s2 < 0) {
+      setSubmitMessage('Invalid score entered.');
+      return;
+    }
+
+    const { error } = await supabase.from('matches').insert({
+      player1_id: user.id,
+      player2_id: opponentId,
+      player1_score: s1,
+      player2_score: s2,
+      competition,
+      status: 'pending',
+      submitted_by: user.id,
+    });
+
+    if (error) {
+      setSubmitMessage(error.message);
+      return;
+    }
+
+    setSubmitMessage(
+      `✅ Score submitted (${pairMatchesCount + 1}/8 matches vs this opponent)! Waiting for Admin approval.`
+    );
+    setMyScore('0');
+    setOpponentScore('0');
+    setOpponentId('');
+    await fetchAllData();
+  };
+
+  // Admin Actions
+  const handleApproveMatch = async (matchId: string) => {
+    const { error } = await supabase.from('matches').update({ status: 'approved' }).eq('id', matchId);
+    if (!error) await fetchAllData();
+  };
+
+  const handleDeleteMatch = async (matchId: string) => {
+    const { error } = await supabase.from('matches').delete().eq('id', matchId);
+    if (!error) await fetchAllData();
+  };
+
+  const handleCreateTournament = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tourneyTitle.trim()) return;
+    const { error } = await supabase.from('tournaments').insert({
+      title: tourneyTitle.trim(),
+      format: tourneyFormat,
+      round_name: tourneyRound,
+      status: 'Active',
+    });
+    if (!error) {
+      setTourneyTitle('');
+      await fetchAllData();
+    }
+  };
+
+  const handleUpdateTournamentRound = async (id: string, newRound: string) => {
+    await supabase.from('tournaments').update({ round_name: newRound }).eq('id', id);
+    await fetchAllData();
+  };
+
+  const PlayerAvatar = ({ name, url, size = 'w-9 h-9' }: { name: string; url?: string | null; size?: string }) => (
+    <div
+      className={`${size} rounded-full overflow-hidden border border-amber-400/60 bg-gradient-to-br from-red-800 to-amber-600 flex items-center justify-center font-extrabold text-white shrink-0`}
+    >
+      {url ? (
+        <img src={url} alt={name} className="w-full h-full object-cover" />
+      ) : (
+        <span>{name.charAt(0).toUpperCase()}</span>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#09090f] text-slate-100">
+      {/* BREAKING NEWS TICKER */}
+      <div className="bg-gradient-to-r from-red-700 via-amber-600 to-red-700 text-white py-2 px-4 border-b border-amber-300/30 overflow-hidden">
+        <div className="max-w-7xl mx-auto flex items-center gap-3 text-xs sm:text-sm font-bold">
+          <span className="bg-black/80 text-amber-400 px-2.5 py-0.5 rounded uppercase tracking-wider flex items-center gap-1 shrink-0">
+            <Flame className="w-3.5 h-3.5 text-red-500" /> LIVE NEWS
+          </span>
+          <marquee behavior="scroll" direction="left" scrollAmount={5}>
+            {breakingNewsList.join('   ★★★   ')}
+          </marquee>
+        </div>
+      </div>
+
+      {/* HEADER BANNER */}
+      <header className="bg-gradient-to-r from-[#2b090d] via-[#12131f] to-[#2e1c05] border-b border-amber-500/30 shadow-2xl">
+        <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img
+              src="/club-logo.png"
+              alt="Espanol Furious EFC"
+              className="w-16 h-16 rounded-2xl object-contain border-2 border-amber-400 bg-black/50 p-1 shadow-lg shadow-amber-500/20 shrink-0"
+            />
+            <div>
+              <h1
+                style={{ fontFamily: 'var(--font-oswald), sans-serif' }}
+                className="text-3xl sm:text-4xl font-bold tracking-wider uppercase text-transparent bg-clip-text bg-gradient-to-r from-white via-amber-200 to-amber-500"
+              >
+                ESPANOL FURIOUS EFC
+              </h1>
+              <p className="text-xs sm:text-sm text-amber-300/90 font-medium tracking-wide">
+                OFFICIAL INTERNAL eFOOTBALL LEAGUE • PREMIER STANDINGS & TOURNAMENTS
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {currentProfile ? (
+              <div className="flex items-center gap-3 bg-black/60 border border-amber-500/30 px-3.5 py-2 rounded-2xl">
+                <PlayerAvatar name={currentProfile.full_name} url={currentProfile.avatar_url} />
+                <div className="text-left">
+                  <p className="text-sm font-bold text-amber-400 flex items-center gap-1">
+                    {currentProfile.full_name}
+                    {currentProfile.is_admin && <ShieldCheck className="w-4 h-4 text-emerald-400" />}
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('profile')}
+                    className="text-[11px] text-slate-300 hover:text-amber-300 underline"
+                  >
+                    Edit Photo / ID
+                  </button>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white p-2 rounded-xl transition"
+                  title="Sign Out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setActiveTab('auth')}
+                className="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20"
+              >
+                <LogIn className="w-4 h-4" />
+                Player Sign In / Register
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* NAVIGATION BAR */}
+        <nav className="max-w-7xl mx-auto px-4 flex gap-2 overflow-x-auto pb-3">
+          {[
+            { id: 'standings', label: 'Standings', icon: Award },
+            { id: 'leaders', label: 'Top Scorers & Performers', icon: Target },
+            { id: 'h2h', label: 'Head-to-Head', icon: Scale },
+            { id: 'tournaments', label: 'Tournaments (UCL/Cup)', icon: Trophy },
+            { id: 'matches', label: `Matches (${approvedMatches.length})`, icon: Swords },
+            { id: 'submit', label: 'Submit Score', icon: PlusCircle },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition ${
+                  activeTab === tab.id
+                    ? 'bg-gradient-to-r from-red-600 to-amber-500 text-white shadow-md'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                <Icon className="w-4 h-4" /> {tab.label}
+              </button>
+            );
+          })}
+
+          {currentProfile?.is_admin && (
+            <button
+              onClick={() => setActiveTab('admin')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition ${
+                activeTab === 'admin'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4" /> Admin Panel
+              {pendingMatches.length > 0 && (
+                <span className="bg-amber-400 text-slate-950 text-xs font-extrabold px-2 py-0.5 rounded-full">
+                  {pendingMatches.length}
+                </span>
+              )}
+            </button>
+          )}
+        </nav>
+      </header>
+
+      {/* MAIN BODY */}
+      <main className="max-w-7xl mx-auto px-4 py-8">
+        {loading ? (
+          <div className="text-center py-20 text-amber-400 font-semibold">Loading Espanol Furious EFC...</div>
+        ) : (
+          <>
+            {/* 1. PREMIER STANDINGS TABLE */}
+            {activeTab === 'standings' && (
+              <div className="bg-[#12131f] border border-amber-500/20 rounded-2xl overflow-hidden shadow-2xl">
+                <div className="px-6 py-4 bg-gradient-to-r from-red-950/60 to-amber-950/40 border-b border-amber-500/20 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-5 h-5 text-amber-400" />
+                    <h2 className="text-lg font-extrabold tracking-wide text-white">
+                      LEAGUE STANDINGS ({standings.length} PLAYERS)
+                    </h2>
+                  </div>
+                  <span className="text-xs text-emerald-400 font-semibold">
+                    ● Top 4 Championship Qualification • Max 8 Matches vs Each Opponent
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-black/50 text-amber-400/90 text-xs uppercase border-b border-slate-800">
+                        <th className="py-3.5 px-4">Pos</th>
+                        <th className="py-3.5 px-4">Player</th>
+                        <th className="py-3.5 px-3 text-center">MP</th>
+                        <th className="py-3.5 px-3 text-center">W</th>
+                        <th className="py-3.5 px-3 text-center">D</th>
+                        <th className="py-3.5 px-3 text-center">L</th>
+                        <th className="py-3.5 px-3 text-center">Win %</th>
+                        <th className="py-3.5 px-3 text-center">GF</th>
+                        <th className="py-3.5 px-3 text-center">GA</th>
+                        <th className="py-3.5 px-3 text-center">GD</th>
+                        <th className="py-3.5 px-4 text-center text-amber-400">Pts</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70 text-sm">
+                      {standings.map((row, index) => (
+                        <tr
+                          key={row.id}
+                          className={`hover:bg-white/5 transition ${
+                            index < 4 ? 'border-l-4 border-l-emerald-500 bg-emerald-500/[0.03]' : ''
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 font-extrabold text-amber-400">{index + 1}</td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <PlayerAvatar name={row.name} url={row.avatarUrl} />
+                              <div>
+                                <div className="font-bold text-white">{row.name}</div>
+                                <div className="text-xs text-slate-400">ID: {row.efootballId}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3 text-center font-semibold">{row.mp}</td>
+                          <td className="py-3.5 px-3 text-center text-emerald-400 font-bold">{row.w}</td>
+                          <td className="py-3.5 px-3 text-center text-slate-400">{row.d}</td>
+                          <td className="py-3.5 px-3 text-center text-rose-400">{row.l}</td>
+                          <td className="py-3.5 px-3 text-center font-bold text-cyan-400">{row.winRatio}%</td>
+                          <td className="py-3.5 px-3 text-center">{row.gf}</td>
+                          <td className="py-3.5 px-3 text-center">{row.ga}</td>
+                          <td className="py-3.5 px-3 text-center font-bold">
+                            {row.gd > 0 ? `+${row.gd}` : row.gd}
+                          </td>
+                          <td className="py-3.5 px-4 text-center font-extrabold text-lg text-amber-400">
+                            {row.pts}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* 2. TOP GOAL SCORERS & TOP PERFORMERS */}
+            {activeTab === 'leaders' && (
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="bg-[#12131f] border border-amber-500/30 rounded-2xl p-6">
+                  <h2 className="text-xl font-extrabold text-amber-400 mb-4 flex items-center gap-2">
+                    <Target className="w-6 h-6" /> Top Goal Scorers (Golden Boot)
+                  </h2>
+                  <div className="space-y-3">
+                    {topScorers.slice(0, 10).map((p, idx) => (
+                      <div
+                        key={p.id}
+                        className="bg-black/40 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="font-extrabold text-amber-400 w-6">#{idx + 1}</span>
+                          <PlayerAvatar name={p.name} url={p.avatarUrl} />
+                          <div>
+                            <p className="font-bold text-white">{p.name}</p>
+                            <p className="text-xs text-slate-400">
+                              {p.mp} Matches • {p.mp > 0 ? (p.gf / p.mp).toFixed(2) : '0.00'} Goals/Match
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-2xl font-extrabold text-amber-400">{p.gf}</span>
+                          <p className="text-[10px] uppercase text-slate-400">Goals</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-[#12131f] border border-red-500/30 rounded-2xl p-6">
+                  <h2 className="text-xl font-extrabold text-rose-400 mb-4 flex items-center gap-2">
+                    <Star className="w-6 h-6" /> Top Performers (MVP & Win Ratio)
+                  </h2>
+                  <div className="space-y-3">
+                    {topPerformers.slice(0, 10).map((p, idx) => (
+                      <div
+                        key={p.id}
+                        className="bg-black/40 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="font-extrabold text-rose-400 w-6">#{idx + 1}</span>
+                          <PlayerAvatar name={p.name} url={p.avatarUrl} />
+                          <div>
+                            <p className="font-bold text-white">{p.name}</p>
+                            <p className="text-xs text-cyan-400 font-semibold">
+                              Win Ratio: {p.winRatio}% ({p.w}W - {p.d}D - {p.l}L)
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xl font-extrabold text-emerald-400">{p.perfScore}</span>
+                          <p className="text-[10px] uppercase text-slate-400">Rating</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 3. HEAD-TO-HEAD (H2H) COMPARISON */}
+            {activeTab === 'h2h' && (
+              <div className="max-w-3xl mx-auto bg-[#12131f] border border-amber-500/30 rounded-2xl p-6">
+                <h2 className="text-xl font-extrabold text-amber-400 mb-4 flex items-center gap-2">
+                  <Scale className="w-6 h-6" /> Head-to-Head (H2H) Battle Stats
+                </h2>
+                <div className="grid sm:grid-cols-2 gap-4 mb-6">
+                  <select
+                    value={h2hPlayerA}
+                    onChange={(e) => setH2hPlayerA(e.target.value)}
+                    className="bg-black/60 border border-slate-700 rounded-xl px-4 py-3 text-white font-semibold"
+                  >
+                    <option value="">-- Select Player 1 --</option>
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={h2hPlayerB}
+                    onChange={(e) => setH2hPlayerB(e.target.value)}
+                    className="bg-black/60 border border-slate-700 rounded-xl px-4 py-3 text-white font-semibold"
+                  >
+                    <option value="">-- Select Player 2 --</option>
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {h2hStats ? (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-3 gap-3 text-center bg-black/50 p-5 rounded-2xl border border-slate-800">
+                      <div>
+                        <p className="text-3xl font-extrabold text-emerald-400">{h2hStats.winsA}</p>
+                        <p className="text-xs text-slate-400 mt-1">{getPlayerName(h2hPlayerA)} Wins</p>
+                        <p className="text-xs text-amber-400 font-bold mt-1">Goals: {h2hStats.goalsA}</p>
+                      </div>
+                      <div>
+                        <p className="text-3xl font-extrabold text-slate-300">{h2hStats.draws}</p>
+                        <p className="text-xs text-slate-400 mt-1">Draws</p>
+                        <p className="text-xs text-cyan-400 font-bold mt-1">
+                          Played: {h2hStats.directMatches.length}/8
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-3xl font-extrabold text-rose-400">{h2hStats.winsB}</p>
+                        <p className="text-xs text-slate-400 mt-1">{getPlayerName(h2hPlayerB)} Wins</p>
+                        <p className="text-xs text-amber-400 font-bold mt-1">Goals: {h2hStats.goalsB}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {h2hStats.directMatches.map((m) => (
+                        <div
+                          key={m.id}
+                          className="bg-black/40 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-sm"
+                        >
+                          <span className="font-bold">{getPlayerName(m.player1_id)}</span>
+                          <span className="bg-amber-500/20 text-amber-400 font-extrabold px-3 py-1 rounded-lg">
+                            {m.player1_score} - {m.player2_score}
+                          </span>
+                          <span className="font-bold">{getPlayerName(m.player2_id)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-center text-slate-400 py-6">
+                    Select two different players above to see their Head-to-Head record.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* 4. TOURNAMENTS (UCL / KNOCKOUT / GROUP STAGE) */}
+            {activeTab === 'tournaments' && (
+              <div className="space-y-6">
+                {currentProfile?.is_admin && (
+                  <form
+                    onSubmit={handleCreateTournament}
+                    className="bg-[#12131f] border border-emerald-500/30 rounded-2xl p-6 grid sm:grid-cols-4 gap-3"
+                  >
+                    <input
+                      type="text"
+                      required
+                      placeholder="Tournament Name (e.g. Furious UCL S1)"
+                      value={tourneyTitle}
+                      onChange={(e) => setTourneyTitle(e.target.value)}
+                      className="bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm"
+                    />
+                    <select
+                      value={tourneyFormat}
+                      onChange={(e) => setTourneyFormat(e.target.value)}
+                      className="bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm"
+                    >
+                      <option>UCL (Group + Knockout)</option>
+                      <option>EPL League Format</option>
+                      <option>Direct Knockout Cup</option>
+                    </select>
+                    <select
+                      value={tourneyRound}
+                      onChange={(e) => setTourneyRound(e.target.value)}
+                      className="bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm"
+                    >
+                      <option>Group Stage</option>
+                      <option>Round of 16</option>
+                      <option>Quarter Finals</option>
+                      <option>Semi Finals</option>
+                      <option>Grand Final</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold rounded-xl px-4 py-2.5 text-sm"
+                    >
+                      + Launch Tournament
+                    </button>
+                  </form>
+                )}
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  {tournaments.length === 0 ? (
+                    <div className="col-span-2 bg-[#12131f] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+                      No special tournaments launched yet. Admin can launch UCL / Knockout Cups here!
+                    </div>
+                  ) : (
+                    tournaments.map((t) => (
+                      <div
+                        key={t.id}
+                        className="bg-gradient-to-br from-[#191a2e] to-[#12131f] border border-amber-500/30 rounded-2xl p-6"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="bg-amber-500/20 text-amber-400 text-xs font-bold px-3 py-1 rounded-full">
+                            {t.format}
+                          </span>
+                          <span className="text-xs text-emerald-400 font-bold">● {t.status}</span>
+                        </div>
+                        <h3 className="text-xl font-extrabold text-white mb-2">{t.title}</h3>
+                        <p className="text-sm text-amber-300 font-semibold mb-4">
+                          Current Stage: <span className="underline">{t.round_name}</span>
+                        </p>
+
+                        {currentProfile?.is_admin && (
+                          <div className="flex items-center gap-2 pt-3 border-t border-slate-800">
+                            <span className="text-xs text-slate-400">Change Stage:</span>
+                            <select
+                              value={t.round_name}
+                              onChange={(e) => handleUpdateTournamentRound(t.id, e.target.value)}
+                              className="bg-black/60 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white"
+                            >
+                              <option>Group Stage</option>
+                              <option>Round of 16</option>
+                              <option>Quarter Finals</option>
+                              <option>Semi Finals</option>
+                              <option>Grand Final</option>
+                              <option>Completed</option>
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 5. APPROVED MATCHES */}
+            {activeTab === 'matches' && (
+              <div className="space-y-3">
+                {approvedMatches.map((m) => (
+                  <div
+                    key={m.id}
+                    className="bg-[#12131f] border border-slate-800 rounded-xl p-4 flex items-center justify-between"
+                  >
+                    <div className="flex-1 text-right font-bold pr-4">{getPlayerName(m.player1_id)}</div>
+                    <div className="text-center">
+                      <div className="bg-black border border-amber-500/40 px-4 py-1.5 rounded-lg font-extrabold text-amber-400">
+                        {m.player1_score} - {m.player2_score}
+                      </div>
+                      <span className="text-[10px] text-slate-400 uppercase">{m.competition || 'League'}</span>
+                    </div>
+                    <div className="flex-1 text-left font-bold pl-4">{getPlayerName(m.player2_id)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 6. SUBMIT MATCH SCORE */}
+            {activeTab === 'submit' && (
+              <div className="max-w-md mx-auto bg-[#12131f] border border-amber-500/30 rounded-2xl p-6">
+                <h2 className="text-xl font-extrabold text-amber-400 mb-1">Submit Match Score</h2>
+                <p className="text-xs text-slate-400 mb-5">
+                  Max 8 matches allowed per opponent. Send screenshot proof in group for Admin approval.
+                </p>
+
+                {!user ? (
+                  <button
+                    onClick={() => setActiveTab('auth')}
+                    className="w-full bg-amber-500 text-slate-950 font-bold py-3 rounded-xl"
+                  >
+                    Sign In to Submit Score
+                  </button>
+                ) : (
+                  <form onSubmit={handleScoreSubmit} className="space-y-4">
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">Competition</label>
+                      <select
+                        value={competition}
+                        onChange={(e) => setCompetition(e.target.value)}
+                        className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                      >
+                        <option value="League">Premier League (Regular)</option>
+                        {tournaments.map((t) => (
+                          <option key={t.id} value={t.title}>
+                            {t.title} ({t.round_name})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">Select Opponent</label>
+                      <select
+                        required
+                        value={opponentId}
+                        onChange={(e) => setOpponentId(e.target.value)}
+                        className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                      >
+                        <option value="">-- Choose Opponent --</option>
+                        {profiles
+                          .filter((p) => p.id !== user.id)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.full_name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1">Your Goals</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="30"
+                          required
+                          value={myScore}
+                          onChange={(e) => setMyScore(e.target.value)}
+                          className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-center text-xl font-bold text-amber-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1">Opponent Goals</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="30"
+                          required
+                          value={opponentScore}
+                          onChange={(e) => setOpponentScore(e.target.value)}
+                          className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-center text-xl font-bold text-amber-400"
+                        />
+                      </div>
+                    </div>
+
+                    {submitMessage && (
+                      <p className="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl">
+                        {submitMessage}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="w-full bg-gradient-to-r from-red-600 to-amber-500 text-white font-extrabold py-3 rounded-xl"
+                    >
+                      Submit Score for Approval
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* 7. PLAYER PROFILE PHOTO UPLOAD */}
+            {activeTab === 'profile' && currentProfile && (
+              <div className="max-w-md mx-auto bg-[#12131f] border border-amber-500/30 rounded-2xl p-6 text-center space-y-4">
+                <div className="flex justify-center">
+                  <PlayerAvatar
+                    name={currentProfile.full_name}
+                    url={currentProfile.avatar_url}
+                    size="w-24 h-24 text-3xl"
+                  />
+                </div>
+                <h2 className="text-xl font-extrabold text-white">{currentProfile.full_name}</h2>
+                <label className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-5 py-2.5 rounded-xl cursor-pointer">
+                  <Camera className="w-4 h-4" /> Upload Profile Picture
+                  <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                </label>
+                {photoMsg && <p className="text-sm text-emerald-400">{photoMsg}</p>}
+              </div>
+            )}
+
+            {/* 8. AUTH (SIGN IN / REGISTER) */}
+            {activeTab === 'auth' && (
+              <div className="max-w-md mx-auto bg-[#12131f] border border-amber-500/30 rounded-2xl p-6">
+                <div className="flex gap-2 mb-6 bg-black/60 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setIsSignUp(false)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-bold ${
+                      !isSignUp ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsSignUp(true)}
+                    className={`flex-1 py-2 rounded-lg text-sm font-bold ${
+                      isSignUp ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
+                    }`}
+                  >
+                    Player Registration
+                  </button>
+                </div>
+
+                <form onSubmit={handleAuth} className="space-y-4">
+                  {isSignUp && (
+                    <>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Player Name (e.g. Mahin Ibad)"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                      />
+                      <input
+                        type="text"
+                        placeholder="eFootball Owner ID (Optional)"
+                        value={efootballId}
+                        onChange={(e) => setEfootballId(e.target.value)}
+                        className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                      />
+                    </>
+                  )}
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email Address"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="Password (min 6 characters)"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
+                  />
+                  {authMessage && <p className="text-sm text-rose-400">{authMessage}</p>}
+                  <button
+                    type="submit"
+                    className="w-full bg-amber-500 text-slate-950 font-extrabold py-3 rounded-xl flex items-center justify-center gap-2"
+                  >
+                    {isSignUp ? <UserPlus className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
+                    {isSignUp ? 'Create Player Account' : 'Sign In'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* 9. ADMIN PANEL (SCORE APPROVAL) */}
+            {activeTab === 'admin' && currentProfile?.is_admin && (
+              <div className="space-y-6">
+                <div className="bg-[#12131f] border border-amber-500/40 rounded-2xl p-6">
+                  <h2 className="text-xl font-bold text-amber-400 mb-3 flex items-center gap-2">
+                    <Clock className="w-6 h-6" /> Pending Approvals ({pendingMatches.length})
+                  </h2>
+                  {pendingMatches.length === 0 ? (
+                    <p className="text-sm text-slate-400">No pending scores right now.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {pendingMatches.map((m) => (
+                        <div
+                          key={m.id}
+                          className="bg-black/50 border border-amber-500/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div className="font-bold">
+                            {getPlayerName(m.player1_id)}{' '}
+                            <span className="text-amber-400 mx-2">
+                              {m.player1_score} - {m.player2_score}
+                            </span>{' '}
+                            {getPlayerName(m.player2_id)}{' '}
+                            <span className="text-xs text-slate-400">({m.competition})</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleApproveMatch(m.id)}
+                              className="bg-emerald-500 text-slate-950 font-bold px-3.5 py-2 rounded-lg text-xs flex items-center gap-1"
+                            >
+                              <CheckCircle className="w-4 h-4" /> Approve
+                            </button>
+                            <button
+                              onClick={() => handleDeleteMatch(m.id)}
+                              className="bg-rose-600/20 text-rose-400 font-bold px-3.5 py-2 rounded-lg text-xs flex items-center gap-1"
+                            >
+                              <XCircle className="w-4 h-4" /> Reject
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
