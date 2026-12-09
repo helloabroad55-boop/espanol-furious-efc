@@ -15,6 +15,7 @@ const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://espanol-furious-efc.vercel.app'),
   title: 'ESPANOL FURIOUS EFC | Official eFootball League',
   description: 'Official Internal eFootball League Standings, Top Scorers, Head-to-Head & Tournaments.',
   icons: {
@@ -23,7 +24,16 @@ export const metadata: Metadata = {
     apple: '/club-logo.png',
   },
   openGraph: {
-    title: 'ESPANOL FURIOUS EFC — Official League Portal',
+    title: 'ESPANOL FURIOUS EFC – Official League Portal',
+    description: 'Register, submit match scores, check live Premier Standings & Head-to-Head stats!',
+    url: 'https://espanol-furious-efc.vercel.app',
+    siteName: 'ESPANOL FURIOUS EFC',
+    images: ['/club-logo.png'],
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'ESPANOL FURIOUS EFC – Official League Portal',
     description: 'Register, submit match scores, check live Premier Standings & Head-to-Head stats!',
     images: ['/club-logo.png'],
   },
