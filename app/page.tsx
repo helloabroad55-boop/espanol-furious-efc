@@ -548,12 +548,31 @@ export default function EspanolFuriousEFC() {
     <div className="min-h-screen bg-[#09090f] text-slate-100">
       {/* BREAKING NEWS TICKER */}
       <div className="bg-gradient-to-r from-red-700 via-amber-600 to-red-700 text-white py-2 px-4 border-b border-amber-300/30 overflow-hidden">
+        <style>{`
+          @keyframes efcTicker {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-50%); }
+          }
+          .efc-ticker-track {
+            display: inline-flex;
+            width: max-content;
+            animation: efcTicker 28s linear infinite;
+          }
+          .efc-ticker-track:hover {
+            animation-play-state: paused;
+          }
+        `}</style>
         <div className="max-w-7xl mx-auto flex items-center gap-3 text-xs sm:text-sm font-bold">
-          <span className="bg-black/80 text-amber-400 px-2.5 py-0.5 rounded uppercase tracking-wider flex items-center gap-1 shrink-0">
+          <span className="bg-black/80 text-amber-400 px-2.5 py-0.5 rounded uppercase tracking-wider flex items-center gap-1 shrink-0 z-10">
             <Flame className="w-3.5 h-3.5 text-red-500" /> LIVE NEWS
           </span>
           <div className="overflow-hidden whitespace-nowrap flex-1">
-            {breakingNewsList.join('  ★★★  ')}
+            <div className="efc-ticker-track">
+              <span className="pr-12">{breakingNewsList.join('  ★★★  ')}</span>
+              <span className="pr-12" aria-hidden="true">
+                {breakingNewsList.join('  ★★★  ')}
+              </span>
+            </div>
           </div>
         </div>
       </div>
