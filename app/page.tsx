@@ -443,7 +443,7 @@ export default function EspanolFuriousEFC() {
     reader.readAsDataURL(file);
   };
 
-  // Submit Match Score (With Max 8 Matches Limit)
+  // Submit Match Score (With Max 5 Matches Limit)
   const handleScoreSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitMessage('');
@@ -463,9 +463,9 @@ export default function EspanolFuriousEFC() {
           (m.player1_id === opponentId && m.player2_id === user.id))
     ).length;
 
-    if (pairMatchesCount >= 8) {
+    if (pairMatchesCount >= 5) {
       setSubmitMessage(
-        `⚠️ Limit Reached! You have already played the maximum 8 matches against ${getPlayerName(opponentId)}.`
+        `⚠️ Limit Reached! You have already played the maximum 5 matches against ${getPlayerName(opponentId)}.`
       );
       return;
     }
@@ -493,7 +493,7 @@ export default function EspanolFuriousEFC() {
     }
 
     setSubmitMessage(
-      `✅ Score submitted (${pairMatchesCount + 1}/8 matches vs this opponent)! Waiting for Admin approval.`
+      `✅ Score submitted (${pairMatchesCount + 1}/5 matches vs this opponent)! Waiting for Admin approval.`
     );
     setMyScore('0');
     setOpponentScore('0');
@@ -683,7 +683,7 @@ export default function EspanolFuriousEFC() {
                     </h2>
                   </div>
                   <span className="text-xs text-emerald-400 font-semibold">
-                    ● Top 4 Championship Qualification • Max 8 Matches vs Each Opponent
+                    ● Top 4 Championship Qualification • Max 5 Matches vs Each Opponent
                   </span>
                 </div>
 
@@ -851,7 +851,7 @@ export default function EspanolFuriousEFC() {
                         <p className="text-3xl font-extrabold text-slate-300">{h2hStats.draws}</p>
                         <p className="text-xs text-slate-400 mt-1">Draws</p>
                         <p className="text-xs text-cyan-400 font-bold mt-1">
-                          Played: {h2hStats.directMatches.length}/8
+                          Played: {h2hStats.directMatches.length}/5
                         </p>
                       </div>
                       <div>
@@ -1001,7 +1001,7 @@ export default function EspanolFuriousEFC() {
               <div className="max-w-md mx-auto bg-[#12131f] border border-amber-500/30 rounded-2xl p-6">
                 <h2 className="text-xl font-extrabold text-amber-400 mb-1">Submit Match Score</h2>
                 <p className="text-xs text-slate-400 mb-5">
-                  Max 8 matches allowed per opponent. Send screenshot proof in group for Admin approval.
+                  Max 5 matches allowed per opponent. Send screenshot proof in group for Admin approval.
                 </p>
 
                 {!user ? (
