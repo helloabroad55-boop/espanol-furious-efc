@@ -170,7 +170,30 @@ export default function EspanolFuriousEFC() {
   const getPlayer = (id: string) => profiles.find((p) => p.id === id);
   const getPlayerName = (id: string) => getPlayer(id)?.full_name || 'Unknown Player';
 
-  const getFunnyPosterHeadline = (winnerName: string, loserName: string, winGoals: number, loseGoals: number) => {
+  const getFunnyPosterHeadline = (
+    winnerName: string,
+    loserName: string,
+    winGoals: number,
+    loseGoals: number
+  ) => {
+    const w = winnerName.trim().toLowerCase();
+    const l = loserName.trim().toLowerCase();
+
+    const isNiyonWinner = w.includes('niyon');
+    const isArafatLoser = l.includes('arafat') || l.includes('yeasin');
+
+    const isArafatWinner = w.includes('arafat') || w.includes('yeasin');
+    const isNiyonLoser = l.includes('niyon');
+
+    // Special Father vs Son rivalry lines (ONLY when Yeasin Arafat & Niyon play each other)
+    if (isNiyonWinner && isArafatLoser) {
+      return `👑 পিতা পুত্রকে হারিয়ে দিলো! Niyon ${winGoals}-${loseGoals} গোলে Yeasin Arafat-কে হারিয়ে বুঝিয়ে দিলো বাপ বাপই হয়!`;
+    }
+
+    if (isArafatWinner && isNiyonLoser) {
+      return `🔥 পুত্র পিতাকে হারিয়ে দিলো! Yeasin Arafat ${winGoals}-${loseGoals} গোলে Niyon-কে হারিয়ে দারুণ চমক দেখালো!`;
+    }
+
     const diff = winGoals - loseGoals;
     if (loseGoals === 0 && winGoals >= 5) {
       return `💀 ধ্বংসলীলা! ${loserName}-কে ${winGoals}-${loseGoals} গোলে ভরে দিয়ে মাঠ ছাড়লো ${winnerName}!`;
@@ -1169,9 +1192,18 @@ export default function EspanolFuriousEFC() {
             {activeTab === 'matches' && (
               <div className="space-y-3">
                 {approvedMatches.map((m) => {
+                  const name1 = getPlayerName(m.player1_id).toLowerCase();
+                  const name2 = getPlayerName(m.player2_id).toLowerCase();
+                  const isFatherSonMatch =
+                    (name1.includes('niyon') && (name2.includes('arafat') || name2.includes('yeasin'))) ||
+                    (name2.includes('niyon') && (name1.includes('arafat') || name1.includes('yeasin')));
+
+                  const hasWinner = m.player1_score !== m.player2_score;
                   const isDominationWin =
                     (m.player1_score > m.player2_score && m.player1_score >= 4) ||
                     (m.player2_score > m.player1_score && m.player2_score >= 4);
+
+                  const canMakePoster = isDominationWin || (isFatherSonMatch && hasWinner);
 
                   return (
                     <div
@@ -1187,13 +1219,13 @@ export default function EspanolFuriousEFC() {
                       </div>
                       <div className="flex-1 text-left font-bold pl-2 flex items-center justify-between gap-2">
                         <span>{getPlayerName(m.player2_id)}</span>
-                        {isDominationWin && (
+                        {canMakePoster && (
                           <button
                             type="button"
                             onClick={() => generateMatchPoster(m)}
                             className="bg-gradient-to-r from-amber-500 to-red-600 hover:from-amber-400 hover:to-red-500 text-white text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-md transition shrink-0"
                           >
-                            🔥 Make Poster
+                            {isFatherSonMatch ? '👑 Pita-Putro Poster' : '🔥 Make Poster'}
                           </button>
                         )}
                       </div>
