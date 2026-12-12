@@ -115,23 +115,73 @@ export default function EspanolFuriousEFC() {
 
   // Profile Photo Upload State
   const [photoMsg, setPhotoMsg] = useState('');
+
   // Match Poster Generator States
   const [posterMatch, setPosterMatch] = useState<Match | null>(null);
   const [posterCaption, setPosterCaption] = useState('');
   const [posterDataUrl, setPosterDataUrl] = useState('');
 
+  const fetchAllData = async () => {
+    setLoading(true);
+    const { data: sessionData } = await supabase.auth.getSession();
+    const loggedUser = sessionData?.session?.user ?? null;
+    setUser(loggedUser);
+
+    const { data: profilesData } = await supabase.from('profiles').select('*');
+    const allProfiles: Profile[] = profilesData || [];
+    setProfiles(allProfiles);
+
+    if (loggedUser) {
+      const me = allProfiles.find((p) => p.id === loggedUser.id) || null;
+      setCurrentProfile(me);
+    } else {
+      setCurrentProfile(null);
+    }
+
+    const { data: matchesData } = await supabase
+      .from('matches')
+      .select('*')
+      .order('created_at', { ascending: false });
+    setMatches(matchesData || []);
+
+    const { data: tourneyData } = await supabase
+      .from('tournaments')
+      .select('*')
+      .order('created_at', { ascending: false });
+    setTournaments(tourneyData || []);
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchAllData();
+  }, []);
+
+  const approvedMatches = useMemo(
+    () => matches.filter((m) => m.status === 'approved'),
+    [matches]
+  );
+
+  const pendingMatches = useMemo(
+    () => matches.filter((m) => m.status === 'pending'),
+    [matches]
+  );
+
+  const getPlayer = (id: string) => profiles.find((p) => p.id === id);
+  const getPlayerName = (id: string) => getPlayer(id)?.full_name || 'Unknown Player';
+
   const getFunnyPosterHeadline = (winnerName: string, loserName: string, winGoals: number, loseGoals: number) => {
     const diff = winGoals - loseGoals;
     if (loseGoals === 0 && winGoals >= 5) {
-      return `💀 ধ্বংসলীলা! ${loserName}-কে ${winGoals}-${loseGoals} গোলে ভরে দিয়ে মাঠ ছাড়লো ${winnerName}!`;
+      return `💀 ধ্বংসলীলা! ${loserName}-কে ${winGoals}-${loseGoals} গোলে ভরে দিয়ে মাঠ ছাড়লো ${winnerName}!`;
     }
     if (diff >= 4) {
-      return `🔥 উড়িয়ে দিলো! ${loserName}-কে বিধ্বস্ত করে রাজকীয় জয় ছিনিয়ে নিলো ${winnerName}!`;
+      return `🔥 উড়িয়ে দিলো! ${loserName}-কে বিধ্বস্ত করে রাজকীয় জয় ছিনিয়ে নিলো ${winnerName}!`;
     }
     if (winGoals >= 6) {
-      return `⚡ গোলবন্যা! প্রতিপক্ষ ${loserName}-কে নিয়ে রীতিমতো ছেলেখেলা করলো ${winnerName}!`;
+      return `⚡ গোলবন্যা! প্রতিপক্ষ ${loserName}-কে নিয়ে রীতিমতো ছেলেখেলা করলো ${winnerName}!`;
     }
-    return `👑 একতরফা তাণ্ডব! ${loserName}-কে হারিয়ে নিজেদের শক্তি দেখালো ${winnerName}!`;
+    return `👑 একতরফা তাণ্ডব! ${loserName}-কে হারিয়ে নিজেদের শক্তি দেখালো ${winnerName}!`;
   };
 
   const generateMatchPoster = async (match: Match, customCaption?: string) => {
@@ -285,55 +335,6 @@ export default function EspanolFuriousEFC() {
 
     setPosterDataUrl(canvas.toDataURL('image/png'));
   };
-
-  const fetchAllData = async () => {
-    setLoading(true);
-    const { data: sessionData } = await supabase.auth.getSession();
-    const loggedUser = sessionData?.session?.user ?? null;
-    setUser(loggedUser);
-
-    const { data: profilesData } = await supabase.from('profiles').select('*');
-    const allProfiles: Profile[] = profilesData || [];
-    setProfiles(allProfiles);
-
-    if (loggedUser) {
-      const me = allProfiles.find((p) => p.id === loggedUser.id) || null;
-      setCurrentProfile(me);
-    } else {
-      setCurrentProfile(null);
-    }
-
-    const { data: matchesData } = await supabase
-      .from('matches')
-      .select('*')
-      .order('created_at', { ascending: false });
-    setMatches(matchesData || []);
-
-    const { data: tourneyData } = await supabase
-      .from('tournaments')
-      .select('*')
-      .order('created_at', { ascending: false });
-    setTournaments(tourneyData || []);
-
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchAllData();
-  }, []);
-
-  const approvedMatches = useMemo(
-    () => matches.filter((m) => m.status === 'approved'),
-    [matches]
-  );
-
-  const pendingMatches = useMemo(
-    () => matches.filter((m) => m.status === 'pending'),
-    [matches]
-  );
-
-  const getPlayer = (id: string) => profiles.find((p) => p.id === id);
-  const getPlayerName = (id: string) => getPlayer(id)?.full_name || 'Unknown Player';
 
   // Bangla Breaking News Ticker
   const breakingNewsList = useMemo(() => {
@@ -1167,21 +1168,94 @@ export default function EspanolFuriousEFC() {
             {/* 5. APPROVED MATCHES */}
             {activeTab === 'matches' && (
               <div className="space-y-3">
-                {approvedMatches.map((m) => (
-                  <div
-                    key={m.id}
-                    className="bg-[#12131f] border border-slate-800 rounded-xl p-4 flex items-center justify-between"
-                  >
-                    <div className="flex-1 text-right font-bold pr-4">{getPlayerName(m.player1_id)}</div>
-                    <div className="text-center">
-                      <div className="bg-black border border-amber-500/40 px-4 py-1.5 rounded-lg font-extrabold text-amber-400">
-                        {m.player1_score} - {m.player2_score}
+                {approvedMatches.map((m) => {
+                  const isDominationWin =
+                    (m.player1_score > m.player2_score && m.player1_score >= 4) ||
+                    (m.player2_score > m.player1_score && m.player2_score >= 4);
+
+                  return (
+                    <div
+                      key={m.id}
+                      className="bg-[#12131f] border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="flex-1 text-right font-bold pr-2">{getPlayerName(m.player1_id)}</div>
+                      <div className="text-center">
+                        <div className="bg-black border border-amber-500/40 px-4 py-1.5 rounded-lg font-extrabold text-amber-400">
+                          {m.player1_score} - {m.player2_score}
+                        </div>
+                        <span className="text-[10px] text-slate-400 uppercase">{m.competition || 'League'}</span>
                       </div>
-                      <span className="text-[10px] text-slate-400 uppercase">{m.competition || 'League'}</span>
+                      <div className="flex-1 text-left font-bold pl-2 flex items-center justify-between gap-2">
+                        <span>{getPlayerName(m.player2_id)}</span>
+                        {isDominationWin && (
+                          <button
+                            type="button"
+                            onClick={() => generateMatchPoster(m)}
+                            className="bg-gradient-to-r from-amber-500 to-red-600 hover:from-amber-400 hover:to-red-500 text-white text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-md transition shrink-0"
+                          >
+                            🔥 Make Poster
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex-1 text-left font-bold pl-4">{getPlayerName(m.player2_id)}</div>
+                  );
+                })}
+
+                {/* POSTER PREVIEW MODAL */}
+                {posterMatch && posterDataUrl && (
+                  <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+                    <div className="bg-[#12131f] border border-amber-500/40 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-extrabold text-amber-400">🔥 Match Domination Poster</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPosterMatch(null);
+                            setPosterDataUrl('');
+                          }}
+                          className="text-slate-400 hover:text-white text-sm font-bold"
+                        >
+                          ✕ Close
+                        </button>
+                      </div>
+
+                      <img
+                        src={posterDataUrl}
+                        alt="Match Poster"
+                        className="w-full rounded-xl border border-amber-500/30 shadow-lg"
+                      />
+
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1">
+                          Edit Poster Caption (নিজের মতো মজার লাইন লিখতে পারো):
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={posterCaption}
+                            onChange={(e) => setPosterCaption(e.target.value)}
+                            className="flex-1 bg-black/60 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => generateMatchPoster(posterMatch, posterCaption)}
+                            className="bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold px-3 py-2 rounded-xl"
+                          >
+                            Update
+                          </button>
+                        </div>
+                      </div>
+
+                      <a
+                        href={posterDataUrl}
+                        download={`EFC-Poster-${getPlayerName(posterMatch.player1_id)}-vs-${getPlayerName(posterMatch.player2_id)}.png`}
+                        className="block w-full text-center bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 font-extrabold py-3 rounded-xl shadow-lg"
+                      >
+                        ⬇ Download Poster (PNG)
+                      </a>
+                    </div>
                   </div>
-                ))}
+                )}
               </div>
             )}
 
@@ -1490,7 +1564,7 @@ export default function EspanolFuriousEFC() {
               </div>
             )}
 
-        {/* 9. ADMIN PANEL (SCORE APPROVAL & MANAGE APPROVED) */}
+            {/* 9. ADMIN PANEL (SCORE APPROVAL & MANAGE APPROVED) */}
             {activeTab === 'admin' && currentProfile?.is_admin && (
               <div className="space-y-6">
                 <div className="bg-[#12131f] border border-amber-500/40 rounded-2xl p-6">
