@@ -115,6 +115,176 @@ export default function EspanolFuriousEFC() {
 
   // Profile Photo Upload State
   const [photoMsg, setPhotoMsg] = useState('');
+  // Match Poster Generator States
+  const [posterMatch, setPosterMatch] = useState<Match | null>(null);
+  const [posterCaption, setPosterCaption] = useState('');
+  const [posterDataUrl, setPosterDataUrl] = useState('');
+
+  const getFunnyPosterHeadline = (winnerName: string, loserName: string, winGoals: number, loseGoals: number) => {
+    const diff = winGoals - loseGoals;
+    if (loseGoals === 0 && winGoals >= 5) {
+      return `💀 ধ্বংসলীলা! ${loserName}-কে ${winGoals}-${loseGoals} গোলে ভরে দিয়ে মাঠ ছাড়লো ${winnerName}!`;
+    }
+    if (diff >= 4) {
+      return `🔥 উড়িয়ে দিলো! ${loserName}-কে বিধ্বস্ত করে রাজকীয় জয় ছিনিয়ে নিলো ${winnerName}!`;
+    }
+    if (winGoals >= 6) {
+      return `⚡ গোলবন্যা! প্রতিপক্ষ ${loserName}-কে নিয়ে রীতিমতো ছেলেখেলা করলো ${winnerName}!`;
+    }
+    return `👑 একতরফা তাণ্ডব! ${loserName}-কে হারিয়ে নিজেদের শক্তি দেখালো ${winnerName}!`;
+  };
+
+  const generateMatchPoster = async (match: Match, customCaption?: string) => {
+    const p1 = getPlayer(match.player1_id);
+    const p2 = getPlayer(match.player2_id);
+    const p1Name = p1?.full_name || 'Player 1';
+    const p2Name = p2?.full_name || 'Player 2';
+
+    const p1Won = match.player1_score > match.player2_score;
+    const winnerName = p1Won ? p1Name : p2Name;
+    const loserName = p1Won ? p2Name : p1Name;
+    const winGoals = p1Won ? match.player1_score : match.player2_score;
+    const loseGoals = p1Won ? match.player2_score : match.player1_score;
+
+    const captionToUse =
+      customCaption !== undefined
+        ? customCaption
+        : getFunnyPosterHeadline(winnerName, loserName, winGoals, loseGoals);
+
+    setPosterMatch(match);
+    setPosterCaption(captionToUse);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1080;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background Gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
+    bgGrad.addColorStop(0, '#1f060a');
+    bgGrad.addColorStop(0.5, '#0c0e1a');
+    bgGrad.addColorStop(1, '#261704');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1080, 1080);
+
+    // Outer Gold Frame
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(30, 30, 1020, 1020);
+
+    // Header Club Title
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 42px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ESPANOL FURIOUS EFC', 540, 110);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(`OFFICIAL MATCHDAY POSTER • ${(match.competition || 'LEAGUE').toUpperCase()}`, 540, 152);
+
+    // Helper to draw circular player photo or fallback initial
+    const drawPlayerCircle = (imgUrl: string | null | undefined, name: string, cx: number, cy: number, isWinner: boolean) => {
+      return new Promise<void>((resolve) => {
+        const radius = 125;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + 8, 0, Math.PI * 2);
+        ctx.fillStyle = isWinner ? '#f59e0b' : '#475569';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.clip();
+
+        if (imgUrl) {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            ctx.drawImage(img, cx - radius, cy - radius, radius * 2, radius * 2);
+            ctx.restore();
+            resolve();
+          };
+          img.onerror = () => {
+            ctx.fillStyle = isWinner ? '#991b1b' : '#1e293b';
+            ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 90px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(name.charAt(0).toUpperCase(), cx, cy + 32);
+            ctx.restore();
+            resolve();
+          };
+          img.src = imgUrl;
+        } else {
+          ctx.fillStyle = isWinner ? '#991b1b' : '#1e293b';
+          ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 90px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(name.charAt(0).toUpperCase(), cx, cy + 32);
+          ctx.restore();
+          resolve();
+        }
+      });
+    };
+
+    await drawPlayerCircle(p1?.avatar_url, p1Name, 260, 380, p1Won);
+    await drawPlayerCircle(p2?.avatar_url, p2Name, 820, 380, !p1Won);
+
+    // Winner Crown Tag
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('👑 WINNER', p1Won ? 260 : 820, 225);
+
+    // Scoreboard Center
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 115px sans-serif';
+    ctx.fillText(`${match.player1_score} - ${match.player2_score}`, 540, 415);
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('FULL TIME', 540, 465);
+
+    // Player Names
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText(p1Name, 260, 565);
+    ctx.fillText(p2Name, 820, 565);
+
+    // Funny Roast / Hype Box
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+    ctx.fillRect(75, 635, 930, 250);
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(75, 635, 930, 250);
+
+    // Wrap Caption Text
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 38px sans-serif';
+    const words = captionToUse.split(' ');
+    let line = '';
+    let y = 720;
+    for (let i = 0; i < words.length; i++) {
+      const testLine = line + words[i] + ' ';
+      if (ctx.measureText(testLine).width > 860 && i > 0) {
+        ctx.fillText(line.trim(), 540, y);
+        line = words[i] + ' ';
+        y += 54;
+      } else {
+        line = testLine;
+      }
+    }
+    ctx.fillText(line.trim(), 540, y);
+
+    // Footer Watermark
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('espanol-furious-efc.vercel.app • DOMINATION MODE', 540, 995);
+
+    setPosterDataUrl(canvas.toDataURL('image/png'));
+  };
 
   const fetchAllData = async () => {
     setLoading(true);
