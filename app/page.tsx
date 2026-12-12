@@ -148,7 +148,12 @@ export default function EspanolFuriousEFC() {
       .from('tournaments')
       .select('*')
       .order('created_at', { ascending: false });
-    setTournaments(tourneyData || []);
+    const loadedTourneys: Tournament[] = tourneyData || [];
+    setTournaments(loadedTourneys);
+
+    if (loadedTourneys.length > 0) {
+      setCompetition((prev) => (prev === 'League' || !prev ? loadedTourneys[0].title : prev));
+    }
 
     setLoading(false);
   };
@@ -692,6 +697,7 @@ export default function EspanolFuriousEFC() {
     setMyScore('0');
     setOpponentScore('0');
     setOpponentId('');
+    setCompetition(tournaments.length > 0 ? tournaments[0].title : 'League');
     await fetchAllData();
   };
 
@@ -1315,12 +1321,12 @@ export default function EspanolFuriousEFC() {
                         onChange={(e) => setCompetition(e.target.value)}
                         className="w-full bg-black/60 border border-slate-700 rounded-xl px-4 py-2.5 text-white"
                       >
-                        <option value="League">Premier League (Regular)</option>
                         {tournaments.map((t) => (
                           <option key={t.id} value={t.title}>
                             {t.title} ({t.round_name})
                           </option>
                         ))}
+                        <option value="League">Premier League (Regular)</option>
                       </select>
                     </div>
 
