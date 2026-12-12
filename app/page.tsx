@@ -1320,7 +1320,7 @@ export default function EspanolFuriousEFC() {
               </div>
             )}
 
-            {/* 9. ADMIN PANEL (SCORE APPROVAL) */}
+        {/* 9. ADMIN PANEL (SCORE APPROVAL & MANAGE APPROVED) */}
             {activeTab === 'admin' && currentProfile?.is_admin && (
               <div className="space-y-6">
                 <div className="bg-[#12131f] border border-amber-500/40 rounded-2xl p-6">
@@ -1358,6 +1358,44 @@ export default function EspanolFuriousEFC() {
                               <XCircle className="w-4 h-4" /> Reject
                             </button>
                           </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* MANAGE APPROVED MATCHES */}
+                <div className="bg-[#12131f] border border-rose-500/30 rounded-2xl p-6">
+                  <h2 className="text-xl font-bold text-rose-400 mb-3 flex items-center gap-2">
+                    <Trash2 className="w-6 h-6" /> Manage Approved Matches ({approvedMatches.length})
+                  </h2>
+                  {approvedMatches.length === 0 ? (
+                    <p className="text-sm text-slate-400">No approved matches yet.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {approvedMatches.map((m) => (
+                        <div
+                          key={m.id}
+                          className="bg-black/50 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div className="font-bold text-sm">
+                            {getPlayerName(m.player1_id)}{' '}
+                            <span className="text-amber-400 mx-2">
+                              {m.player1_score} - {m.player2_score}
+                            </span>{' '}
+                            {getPlayerName(m.player2_id)}{' '}
+                            <span className="text-xs text-slate-400">({m.competition})</span>
+                          </div>
+                          <button
+                            onClick={() => {
+                              if (window.confirm('Are you sure you want to delete this approved match?')) {
+                                handleDeleteMatch(m.id);
+                              }
+                            }}
+                            className="bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Delete Match
+                          </button>
                         </div>
                       ))}
                     </div>
