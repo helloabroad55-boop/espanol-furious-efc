@@ -66,6 +66,7 @@ type StandingRow = {
   pts: number;
   winRatio: number;
   perfScore: number;
+  winPossibility: number;
 };
 
 export default function EspanolFuriousEFC() {
@@ -386,7 +387,7 @@ export default function EspanolFuriousEFC() {
     });
   }, [approvedMatches, profiles]);
 
-  // Premier League Standings + Win Ratio + Top Scorer + Performance Rating
+  // Premier League Standings + Win Ratio + Top Scorer + Performance Rating + Tournament Win Possibility %
   const standings: StandingRow[] = useMemo(() => {
     const map: Record<string, StandingRow> = {};
 
@@ -406,6 +407,7 @@ export default function EspanolFuriousEFC() {
         pts: 0,
         winRatio: 0,
         perfScore: 0,
+        winPossibility: 0,
       };
     });
 
@@ -437,12 +439,22 @@ export default function EspanolFuriousEFC() {
       }
     });
 
-    return Object.values(map)
+    const baseRows = Object.values(map)
       .map((row) => {
         const gd = row.gf - row.ga;
         const winRatio = row.mp > 0 ? Math.round((row.w / row.mp) * 100) : 0;
         const perfScore = row.pts * 3 + row.gf * 1.5 + gd;
-        return { ...row, gd, winRatio, perfScore: Math.round(perfScore * 10) / 10 };
+        const rawStrength = Math.max(
+          5,
+          10 + row.pts * 4 + Math.max(0, perfScore) * 0.8 + (row.mp > 0 ? row.winRatio * 0.15 : 0)
+        );
+        return {
+          ...row,
+          gd,
+          winRatio,
+          perfScore: Math.round(perfScore * 10) / 10,
+          rawStrength,
+        };
       })
       .sort((a, b) => {
         if (b.pts !== a.pts) return b.pts - a.pts;
@@ -450,6 +462,21 @@ export default function EspanolFuriousEFC() {
         if (b.gf !== a.gf) return b.gf - a.gf;
         return a.name.localeCompare(b.name);
       });
+
+    const totalStrength = baseRows.reduce((sum, r) => sum + r.rawStrength, 0) || 1;
+    let runningSum = 0;
+
+    return baseRows.map((row, idx) => {
+      let pct: number;
+      if (idx === baseRows.length - 1) {
+        pct = Math.max(0, Math.round((100 - runningSum) * 10) / 10);
+      } else {
+        pct = Math.round(((row.rawStrength / totalStrength) * 100) * 10) / 10;
+        runningSum += pct;
+      }
+      const { rawStrength, ...cleanRow } = row;
+      return { ...cleanRow, winPossibility: pct };
+    });
   }, [profiles, approvedMatches]);
 
   const topScorers = useMemo(
@@ -921,6 +948,7 @@ export default function EspanolFuriousEFC() {
                         <th className="py-3.5 px-3 text-center">GA</th>
                         <th className="py-3.5 px-3 text-center">GD</th>
                         <th className="py-3.5 px-4 text-center text-amber-400">Pts</th>
+                        <th className="py-3.5 px-4 text-center text-emerald-400">Title Win %</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/70 text-sm">
@@ -953,6 +981,19 @@ export default function EspanolFuriousEFC() {
                           </td>
                           <td className="py-3.5 px-4 text-center font-extrabold text-lg text-amber-400">
                             {row.pts}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="w-28 mx-auto">
+                              <div className="flex items-center justify-between text-xs font-extrabold text-emerald-400 mb-1">
+                                <span>{row.winPossibility}%</span>
+                              </div>
+                              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full transition-all duration-300"
+                                  style={{ width: `${Math.min(100, Math.max(4, row.winPossibility))}%` }}
+                                />
+                              </div>
+                            </div>
                           </td>
                         </tr>
                       ))}
