@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Poppins, Oswald } from 'next/font/google';
 import './globals.css';
 
@@ -14,10 +14,21 @@ const oswald = Oswald({
   variable: '--font-oswald',
 });
 
+export const viewport: Viewport = {
+  themeColor: '#09090f',
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://espanol-furious-efc.vercel.app'),
-  title: 'ESPANOL FURIOUS EFC | Official eFootball League',
+  title: 'EFC | ESPANOL FURIOUS EFC',
+  applicationName: 'EFC',
   description: 'Official Internal eFootball League Standings, Top Scorers, Head-to-Head & Tournaments.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'EFC',
+  },
   icons: {
     icon: '/club-logo.png',
     shortcut: '/club-logo.png',
