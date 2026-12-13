@@ -21,6 +21,7 @@ import {
   Camera,
   Trophy,
   Scale,
+  Download,
 } from 'lucide-react';
 
 type Profile = {
@@ -121,6 +122,54 @@ export default function EspanolFuriousEFC() {
   const [posterMatch, setPosterMatch] = useState<Match | null>(null);
   const [posterCaption, setPosterCaption] = useState('');
   const [posterDataUrl, setPosterDataUrl] = useState('');
+
+  // PWA Install App States & Prompt Listener
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(false);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const standalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as any).standalone === true;
+      if (standalone) {
+        setIsAppInstalled(true);
+      }
+    }
+
+    const handleBeforeInstallPrompt = (e: any) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+
+    const handleAppInstalled = () => {
+      setIsAppInstalled(true);
+      setDeferredPrompt(null);
+      setShowInstallGuide(false);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallAppClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const choiceResult = await deferredPrompt.userChoice;
+      if (choiceResult?.outcome === 'accepted') {
+        setDeferredPrompt(null);
+        setIsAppInstalled(true);
+      }
+    } else {
+      setShowInstallGuide(true);
+    }
+  };
 
   const fetchAllData = async () => {
     setLoading(true);
@@ -826,7 +875,18 @@ export default function EspanolFuriousEFC() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {!isAppInstalled && (
+              <button
+                type="button"
+                onClick={handleInstallAppClick}
+                className="flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold px-4 py-2.5 rounded-xl transition shadow-lg shadow-emerald-500/20 text-xs sm:text-sm"
+              >
+                <Download className="w-4 h-4" />
+                Install App
+              </button>
+            )}
+
             {currentProfile ? (
               <div className="flex items-center gap-3 bg-black/60 border border-amber-500/30 px-3.5 py-2 rounded-2xl">
                 <PlayerAvatar name={currentProfile.full_name} url={currentProfile.avatar_url} />
@@ -857,7 +917,7 @@ export default function EspanolFuriousEFC() {
                   setResetStep('email');
                   setActiveTab('auth');
                 }}
-                className="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20"
+                className="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl transition shadow-lg shadow-amber-500/20 text-xs sm:text-sm"
               >
                 <LogIn className="w-4 h-4" />
                 Player Sign In / Register
@@ -910,6 +970,46 @@ export default function EspanolFuriousEFC() {
             </button>
           )}
         </nav>
+
+        {/* INSTALL APP MANUAL GUIDE MODAL */}
+        {showInstallGuide && (
+          <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+            <div className="bg-[#12131f] border border-emerald-500/40 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-extrabold text-emerald-400 flex items-center gap-2">
+                  <Download className="w-5 h-5" /> Install EFC App
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowInstallGuide(false)}
+                  className="text-slate-400 hover:text-white text-sm font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="text-xs text-slate-300 space-y-2.5 leading-relaxed">
+                <p>
+                  <strong className="text-amber-400">Android (Chrome):</strong> উপরের ডানদিকের{' '}
+                  <span className="font-bold text-white">⋮ (Three Dots)</span> মেনুতে ক্লিক করে{' '}
+                  <span className="font-bold text-emerald-400">"Add to Home screen"</span> বা{' '}
+                  <span className="font-bold text-emerald-400">"Install app"</span> চাপুন।
+                </p>
+                <p>
+                  <strong className="text-amber-400">iPhone (Safari):</strong> নিচের{' '}
+                  <span className="font-bold text-white">Share</span> বাটনে ক্লিক করে{' '}
+                  <span className="font-bold text-emerald-400">"Add to Home Screen"</span> সিলেক্ট করুন।
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallGuide(false)}
+                className="w-full bg-emerald-500 text-slate-950 font-extrabold py-2.5 rounded-xl text-sm"
+              >
+                বুঝেছি
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* MAIN BODY */}
