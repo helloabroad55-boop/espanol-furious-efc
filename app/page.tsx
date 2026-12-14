@@ -22,6 +22,7 @@ import {
   Trophy,
   Scale,
   Download,
+  History,
 } from 'lucide-react';
 
 type Profile = {
@@ -52,6 +53,11 @@ type Tournament = {
   champion_name: string | null;
 };
 
+type FormItem = {
+  result: 'W' | 'D' | 'L';
+  summary: string;
+};
+
 type StandingRow = {
   id: string;
   name: string;
@@ -68,6 +74,7 @@ type StandingRow = {
   winRatio: number;
   perfScore: number;
   winPossibility: number;
+  last5Form: FormItem[];
 };
 
 export default function EspanolFuriousEFC() {
@@ -109,6 +116,9 @@ export default function EspanolFuriousEFC() {
   // Head-to-Head States
   const [h2hPlayerA, setH2hPlayerA] = useState('');
   const [h2hPlayerB, setH2hPlayerB] = useState('');
+
+  // Individual Player Match History Modal State
+  const [selectedHistoryPlayerId, setSelectedHistoryPlayerId] = useState<string | null>(null);
 
   // Tournament Creation States (Admin)
   const [tourneyTitle, setTourneyTitle] = useState('');
@@ -240,7 +250,6 @@ export default function EspanolFuriousEFC() {
     const isArafatWinner = w.includes('arafat') || w.includes('yeasin');
     const isNiyonLoser = l.includes('niyon');
 
-    // Special Father vs Son rivalry lines (ONLY when Yeasin Arafat & Niyon play each other)
     if (isNiyonWinner && isArafatLoser) {
       return `👑 পিতা পুত্রকে হারিয়ে দিলো! Niyon ${winGoals}-${loseGoals} গোলে Yeasin Arafat-কে হারিয়ে বুঝিয়ে দিলো বাপ বাপই হয়!`;
     }
@@ -288,7 +297,6 @@ export default function EspanolFuriousEFC() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Background Gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
     bgGrad.addColorStop(0, '#1f060a');
     bgGrad.addColorStop(0.5, '#0c0e1a');
@@ -296,12 +304,10 @@ export default function EspanolFuriousEFC() {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 1080, 1080);
 
-    // Outer Gold Frame
     ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 10;
     ctx.strokeRect(30, 30, 1020, 1020);
 
-    // Header Club Title
     ctx.fillStyle = '#fbbf24';
     ctx.font = 'bold 42px sans-serif';
     ctx.textAlign = 'center';
@@ -311,7 +317,6 @@ export default function EspanolFuriousEFC() {
     ctx.font = 'bold 24px sans-serif';
     ctx.fillText(`OFFICIAL MATCHDAY POSTER • ${(match.competition || 'LEAGUE').toUpperCase()}`, 540, 152);
 
-    // Helper to draw circular player photo or fallback initial
     const drawPlayerCircle = (imgUrl: string | null | undefined, name: string, cx: number, cy: number, isWinner: boolean) => {
       return new Promise<void>((resolve) => {
         const radius = 125;
@@ -360,13 +365,11 @@ export default function EspanolFuriousEFC() {
     await drawPlayerCircle(p1?.avatar_url, p1Name, 260, 380, p1Won);
     await drawPlayerCircle(p2?.avatar_url, p2Name, 820, 380, !p1Won);
 
-    // Winner Crown Tag
     ctx.fillStyle = '#10b981';
     ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('👑 WINNER', p1Won ? 260 : 820, 225);
 
-    // Scoreboard Center
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 115px sans-serif';
     ctx.fillText(`${match.player1_score} - ${match.player2_score}`, 540, 415);
@@ -375,20 +378,17 @@ export default function EspanolFuriousEFC() {
     ctx.font = 'bold 26px sans-serif';
     ctx.fillText('FULL TIME', 540, 465);
 
-    // Player Names
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 34px sans-serif';
     ctx.fillText(p1Name, 260, 565);
     ctx.fillText(p2Name, 820, 565);
 
-    // Funny Roast / Hype Box
     ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
     ctx.fillRect(75, 635, 930, 250);
     ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)';
     ctx.lineWidth = 3;
     ctx.strokeRect(75, 635, 930, 250);
 
-    // Wrap Caption Text
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 38px sans-serif';
     const words = captionToUse.split(' ');
@@ -406,7 +406,6 @@ export default function EspanolFuriousEFC() {
     }
     ctx.fillText(line.trim(), 540, y);
 
-    // Footer Watermark
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 22px sans-serif';
     ctx.fillText('espanol-furious-efc.vercel.app • DOMINATION MODE', 540, 995);
@@ -436,7 +435,7 @@ export default function EspanolFuriousEFC() {
     });
   }, [approvedMatches, profiles]);
 
-  // Premier League Standings + Win Ratio + Top Scorer + Performance Rating + Tournament Win Possibility %
+  // Premier League Standings + Win Ratio + Top Scorer + Performance Rating + Tournament Win Possibility % + Last 5 Form
   const standings: StandingRow[] = useMemo(() => {
     const map: Record<string, StandingRow> = {};
 
@@ -457,9 +456,11 @@ export default function EspanolFuriousEFC() {
         winRatio: 0,
         perfScore: 0,
         winPossibility: 0,
+        last5Form: [],
       };
     });
 
+    // approvedMatches is ordered newest first (created_at desc)
     approvedMatches.forEach((m) => {
       const p1 = map[m.player1_id];
       const p2 = map[m.player2_id];
@@ -476,15 +477,51 @@ export default function EspanolFuriousEFC() {
         p1.w += 1;
         p1.pts += 3;
         p2.l += 1;
+        if (p1.last5Form.length < 5) {
+          p1.last5Form.unshift({
+            result: 'W',
+            summary: `W ${m.player1_score}-${m.player2_score} vs ${p2.name}`,
+          });
+        }
+        if (p2.last5Form.length < 5) {
+          p2.last5Form.unshift({
+            result: 'L',
+            summary: `L ${m.player2_score}-${m.player1_score} vs ${p1.name}`,
+          });
+        }
       } else if (m.player1_score < m.player2_score) {
         p2.w += 1;
         p2.pts += 3;
         p1.l += 1;
+        if (p2.last5Form.length < 5) {
+          p2.last5Form.unshift({
+            result: 'W',
+            summary: `W ${m.player2_score}-${m.player1_score} vs ${p1.name}`,
+          });
+        }
+        if (p1.last5Form.length < 5) {
+          p1.last5Form.unshift({
+            result: 'L',
+            summary: `L ${m.player1_score}-${m.player2_score} vs ${p2.name}`,
+          });
+        }
       } else {
         p1.d += 1;
         p2.d += 1;
         p1.pts += 1;
         p2.pts += 1;
+        if (p1.last5Form.length < 5) {
+          p1.last5Form.unshift({
+            result: 'D',
+            summary: `D ${m.player1_score}-${m.player2_score} vs ${p2.name}`,
+          });
+        }
+        if (p2.last5Form.length < 5) {
+          p2.last5Form.unshift({
+            result: 'D',
+            summary: `D ${m.player2_score}-${m.player1_score} vs ${p1.name}`,
+          });
+        }
       }
     });
 
@@ -527,6 +564,70 @@ export default function EspanolFuriousEFC() {
       return { ...cleanRow, winPossibility: pct };
     });
   }, [profiles, approvedMatches]);
+
+  // Individual Player Match History Data
+  const selectedPlayerHistory = useMemo(() => {
+    if (!selectedHistoryPlayerId) return null;
+    const player = getPlayer(selectedHistoryPlayerId);
+    if (!player) return null;
+
+    const playerMatches = approvedMatches.filter(
+      (m) => m.player1_id === selectedHistoryPlayerId || m.player2_id === selectedHistoryPlayerId
+    );
+
+    const opponentMap: Record<
+      string,
+      {
+        opponentId: string;
+        opponentName: string;
+        opponentAvatar: string | null;
+        played: number;
+        wins: number;
+        draws: number;
+        losses: number;
+        gf: number;
+        ga: number;
+      }
+    > = {};
+
+    playerMatches.forEach((m) => {
+      const isP1 = m.player1_id === selectedHistoryPlayerId;
+      const oppId = isP1 ? m.player2_id : m.player1_id;
+      const myGoals = isP1 ? m.player1_score : m.player2_score;
+      const oppGoals = isP1 ? m.player2_score : m.player1_score;
+
+      if (!opponentMap[oppId]) {
+        const oppProfile = getPlayer(oppId);
+        opponentMap[oppId] = {
+          opponentId: oppId,
+          opponentName: oppProfile?.full_name || 'Unknown Player',
+          opponentAvatar: oppProfile?.avatar_url || null,
+          played: 0,
+          wins: 0,
+          draws: 0,
+          losses: 0,
+          gf: 0,
+          ga: 0,
+        };
+      }
+
+      const rec = opponentMap[oppId];
+      rec.played += 1;
+      rec.gf += myGoals;
+      rec.ga += oppGoals;
+      if (myGoals > oppGoals) rec.wins += 1;
+      else if (myGoals < oppGoals) rec.losses += 1;
+      else rec.draws += 1;
+    });
+
+    const opponentBreakdown = Object.values(opponentMap).sort((a, b) => b.played - a.played);
+
+    return {
+      player,
+      playerMatches,
+      opponentBreakdown,
+    };
+  }, [selectedHistoryPlayerId, approvedMatches, profiles]);
 
   const topScorers = useMemo(
     () => [...standings].sort((a, b) => b.gf - a.gf || b.winRatio - a.winRatio),
@@ -999,6 +1100,9 @@ export default function EspanolFuriousEFC() {
                   <span className="font-bold text-white">Share</span> বাটনে ক্লিক করে{' '}
                   <span className="font-bold text-emerald-400">"Add to Home Screen"</span> সিলেক্ট করুন।
                 </p>
+                <p className="text-[11px] text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/20 p-2 rounded-lg">
+                  🔒 এটি অফিশিয়াল ওয়েব-অ্যাপ শর্টকাট—কোনো বাড়তি APK ফাইল বা ফোনের পার্সোনাল পারমিশন নেয় না।
+                </p>
               </div>
               <button
                 type="button"
@@ -1028,9 +1132,19 @@ export default function EspanolFuriousEFC() {
                       LEAGUE STANDINGS ({standings.length} PLAYERS)
                     </h2>
                   </div>
-                  <span className="text-xs text-emerald-400 font-semibold">
-                    ● Top 4 Championship Qualification • Max 5 Matches vs Each Opponent
-                  </span>
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="text-slate-300 flex items-center gap-1.5">
+                      Form:
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> W
+                        <span className="w-2.5 h-2.5 rounded-full bg-slate-200 inline-block ml-1" /> D
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block ml-1" /> L
+                      </span>
+                    </span>
+                    <span className="text-emerald-400 font-semibold">
+                      ● Tap a player to view match history
+                    </span>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -1038,7 +1152,7 @@ export default function EspanolFuriousEFC() {
                     <thead>
                       <tr className="bg-black/50 text-amber-400/90 text-xs uppercase border-b border-slate-800">
                         <th className="py-3.5 px-4">Pos</th>
-                        <th className="py-3.5 px-4">Player</th>
+                        <th className="py-3.5 px-4">Player & Last 5</th>
                         <th className="py-3.5 px-3 text-center">MP</th>
                         <th className="py-3.5 px-3 text-center">W</th>
                         <th className="py-3.5 px-3 text-center">D</th>
@@ -1061,13 +1175,43 @@ export default function EspanolFuriousEFC() {
                         >
                           <td className="py-3.5 px-4 font-extrabold text-amber-400">{index + 1}</td>
                           <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedHistoryPlayerId(row.id)}
+                              className="flex items-center gap-3 text-left group"
+                              title="Click to see who this player played against"
+                            >
                               <PlayerAvatar name={row.name} url={row.avatarUrl} />
                               <div>
-                                <div className="font-bold text-white">{row.name}</div>
-                                <div className="text-xs text-slate-400">ID: {row.efootballId}</div>
+                                <div className="font-bold text-white group-hover:text-amber-400 transition flex items-center gap-1.5">
+                                  <span>{row.name}</span>
+                                  <History className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400" />
+                                </div>
+                                <div className="text-[11px] text-slate-400">ID: {row.efootballId}</div>
+                                {/* LAST 5 MATCHES FORM DOTS */}
+                                <div className="flex items-center gap-1.5 mt-1.5">
+                                  {row.last5Form.length === 0 ? (
+                                    <span className="text-[10px] text-slate-500">No matches yet</span>
+                                  ) : (
+                                    row.last5Form.map((f, fIdx) => {
+                                      const dotColor =
+                                        f.result === 'W'
+                                          ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50'
+                                          : f.result === 'L'
+                                          ? 'bg-rose-500 shadow-sm shadow-rose-500/50'
+                                          : 'bg-slate-200 shadow-sm shadow-white/30';
+                                      return (
+                                        <span
+                                          key={fIdx}
+                                          title={f.summary}
+                                          className={`w-2.5 h-2.5 rounded-full inline-block ${dotColor}`}
+                                        />
+                                      );
+                                    })
+                                  )}
+                                </div>
                               </div>
-                            </div>
+                            </button>
                           </td>
                           <td className="py-3.5 px-3 text-center font-semibold">{row.mp}</td>
                           <td className="py-3.5 px-3 text-center text-emerald-400 font-bold">{row.w}</td>
@@ -1099,6 +1243,122 @@ export default function EspanolFuriousEFC() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            )}
+
+            {/* INDIVIDUAL PLAYER MATCH HISTORY MODAL */}
+            {selectedPlayerHistory && (
+              <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+                <div className="bg-[#12131f] border border-amber-500/40 rounded-2xl max-w-2xl w-full p-5 sm:p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                    <div className="flex items-center gap-3">
+                      <PlayerAvatar
+                        name={selectedPlayerHistory.player.full_name}
+                        url={selectedPlayerHistory.player.avatar_url}
+                        size="w-12 h-12 text-lg"
+                      />
+                      <div>
+                        <h3 className="text-lg sm:text-xl font-extrabold text-amber-400">
+                          {selectedPlayerHistory.player.full_name} — Match History
+                        </h3>
+                        <p className="text-xs text-slate-400">
+                          Total Matches: {selectedPlayerHistory.playerMatches.length} • Opponents Faced:{' '}
+                          {selectedPlayerHistory.opponentBreakdown.length}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedHistoryPlayerId(null)}
+                      className="text-slate-400 hover:text-white text-sm font-bold bg-white/5 px-3 py-1.5 rounded-lg"
+                    >
+                      ✕ Close
+                    </button>
+                  </div>
+
+                  {/* OPPONENT-BY-OPPONENT BREAKDOWN */}
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2.5">
+                      Opponents Played Against ({selectedPlayerHistory.opponentBreakdown.length})
+                    </h4>
+                    {selectedPlayerHistory.opponentBreakdown.length === 0 ? (
+                      <p className="text-sm text-slate-400 bg-black/40 p-4 rounded-xl">
+                        No approved matches played yet.
+                      </p>
+                    ) : (
+                      <div className="grid sm:grid-cols-2 gap-2.5">
+                        {selectedPlayerHistory.opponentBreakdown.map((opp) => (
+                          <div
+                            key={opp.opponentId}
+                            className="bg-black/50 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <PlayerAvatar name={opp.opponentName} url={opp.opponentAvatar} size="w-8 h-8" />
+                              <div className="truncate">
+                                <p className="font-bold text-sm text-white truncate">{opp.opponentName}</p>
+                                <p className="text-[11px] text-slate-400">
+                                  Played: <span className="text-cyan-400 font-bold">{opp.played}/5</span> • Goals:{' '}
+                                  {opp.gf}-{opp.ga}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0 text-xs font-extrabold">
+                              <span className="text-emerald-400">{opp.wins}W</span>{' '}
+                              <span className="text-slate-300">{opp.draws}D</span>{' '}
+                              <span className="text-rose-400">{opp.losses}L</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* FULL CHRONOLOGICAL MATCH LOG */}
+                  {selectedPlayerHistory.playerMatches.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5">
+                        All Played Matches ({selectedPlayerHistory.playerMatches.length})
+                      </h4>
+                      <div className="space-y-2">
+                        {selectedPlayerHistory.playerMatches.map((m) => {
+                          const isP1 = m.player1_id === selectedPlayerHistory.player.id;
+                          const myGoals = isP1 ? m.player1_score : m.player2_score;
+                          const oppGoals = isP1 ? m.player2_score : m.player1_score;
+                          const oppName = getPlayerName(isP1 ? m.player2_id : m.player1_id);
+
+                          const badge =
+                            myGoals > oppGoals
+                              ? { label: 'WIN', cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' }
+                              : myGoals < oppGoals
+                              ? { label: 'LOSS', cls: 'bg-rose-500/20 text-rose-400 border-rose-500/40' }
+                              : { label: 'DRAW', cls: 'bg-slate-200/20 text-slate-200 border-slate-400/40' };
+
+                          return (
+                            <div
+                              key={m.id}
+                              className="bg-black/40 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2 text-xs sm:text-sm"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold border ${badge.cls}`}>
+                                  {badge.label}
+                                </span>
+                                <span className="font-bold text-white">vs {oppName}</span>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                <span className="text-[11px] text-slate-400 hidden sm:inline">
+                                  {m.competition || 'League'}
+                                </span>
+                                <span className="bg-black border border-amber-500/40 px-3 py-1 rounded-lg font-extrabold text-amber-400">
+                                  {myGoals} - {oppGoals}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
